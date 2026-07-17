@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>FaceGuard AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Exo+2:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#030810; --bg2:#070f1e;
+  --panel:rgba(8,18,38,0.88);
+  --border:rgba(0,200,255,0.14);
+  --border-hi:rgba(0,200,255,0.45);
+  --neon:#00c8ff; --neon2:#00ff9d; --neon3:#ff3860;
+  --text:#c8dff0; --dim:#4a6a8a;
+  --font-h:'Exo 2',sans-serif;
+  --font-ui:'Rajdhani',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;overflow-x:hidden}
+
+/* grid bg */
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,200,255,0.035) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(0,200,255,0.035) 1px,transparent 1px);
+  background-size:38px 38px;pointer-events:none;z-index:0}
+
+/* ── TOPBAR ── */
+.topbar{position:sticky;top:0;z-index:100;display:flex;align-items:center;
+  justify-content:space-between;padding:0 24px;height:54px;
+  background:rgba(3,8,16,0.97);border-bottom:1px solid var(--border);backdrop-filter:blur(16px)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-h);
+  font-size:1.1rem;font-weight:800;letter-spacing:3px;color:var(--neon)}
+.logo-sq{width:30px;height:30px;border:2px solid var(--neon);border-radius:5px;
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  animation:glow 2s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 8px rgba(0,200,255,.4)}50%{box-shadow:0 0 22px rgba(0,200,255,.75)}}
+.topright{display:flex;align-items:center;gap:16px;font-family:var(--font-mono);font-size:.65rem;color:var(--dim)}
+.clock{color:var(--neon2);letter-spacing:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);transition:all .3s}
+.dot.on{background:var(--neon2);box-shadow:0 0 10px var(--neon2);animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── LAYOUT ── */
+.wrap{position:relative;z-index:1;max-width:1480px;margin:0 auto;
+  padding:18px 24px 48px;display:grid;
+  grid-template-columns:1fr 320px;grid-template-rows:auto auto;gap:16px}
+
+/* ── PANEL ── */
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:11px;
+  backdrop-filter:blur(20px);padding:16px;position:relative;overflow:hidden;transition:border-color .3s}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--neon),transparent);opacity:.4}
+.panel:hover{border-color:var(--border-hi)}
+.ptitle{font-family:var(--font-h);font-size:.6rem;font-weight:700;letter-spacing:4px;
+  text-transform:uppercase;color:var(--neon);margin-bottom:14px;
+  display:flex;align-items:center;gap:7px}
+.ptitle::before{content:'';display:inline-block;width:3px;height:12px;
+  background:var(--neon);box-shadow:0 0 8px var(--neon);border-radius:2px}
+
+/* ── VIDEO PANEL ── */
+.video-panel{grid-column:1;grid-row:1}
+.vwrap{position:relative;width:100%;aspect-ratio:4/3;background:#000;
+  border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+
+/* video element fills the box */
+#video-feed{width:100%;height:100%;object-fit:cover;display:block}
+
+/* camera-off overlay */
+.cam-off{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;
+  background:rgba(3,8,16,.94);z-index:5;transition:opacity .4s}
+.cam-off.hidden{opacity:0;pointer-events:none}
+.cam-off-icon{font-size:2.8rem;opacity:.25}
+.cam-off-text{font-family:var(--font-mono);font-size:.75rem;color:var(--dim);letter-spacing:2px}
+
+/* corner brackets */
+.corner{position:absolute;width:18px;height:18px;z-index:4}
+.c-tl{top:7px;left:7px;border-top:2px solid var(--neon);border-left:2px solid var(--neon)}
+.c-tr{top:7px;right:7px;border-top:2px solid var(--neon);border-right:2px solid var(--neon)}
+.c-bl{bottom:7px;left:7px;border-bottom:2px solid var(--neon);border-left:2px solid var(--neon)}
+.c-br{bottom:7px;right:7px;border-bottom:2px solid var(--neon);border-right:2px solid var(--neon)}
+
+/* scan line */
+.scan{position:absolute;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--neon),transparent);
+  opacity:0;pointer-events:none;z-index:3;animation:scan 3s linear infinite}
+@keyframes scan{0%{top:0%;opacity:0}5%{opacity:.55}95%{opacity:.55}100%{top:100%;opacity:0}}
+.scan.on{display:block}
+
+/* name tag bottom-left */
+#vid-name{position:absolute;bottom:12px;left:12px;
+  font-family:var(--font-mono);font-size:.78rem;color:var(--neon2);
+  background:rgba(0,0,0,.72);padding:3px 12px;border-left:3px solid var(--neon2);
+  border-radius:3px;z-index:4;letter-spacing:1px;display:none;transition:all .3s}
+#vid-name.unknown{color:var(--neon3);border-color:var(--neon3)}
+
+/* ── SIDEBAR ── */
+.sidebar{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;gap:14px}
+
+/* detection box */
+.det-panel{text-align:center;padding:20px 16px}
+.det-lbl{font-size:.58rem;letter-spacing:4px;color:var(--dim);text-transform:uppercase;margin-bottom:8px}
+#det-name{font-family:var(--font-h);font-size:1.6rem;font-weight:800;letter-spacing:2px;
+  color:var(--neon2);text-shadow:0 0 14px rgba(0,255,157,.5);word-break:break-word;transition:all .4s}
+#det-name.unknown{color:var(--neon3);text-shadow:0 0 14px rgba(255,56,96,.5)}
+#det-time{font-family:var(--font-mono);font-size:.65rem;color:var(--dim);margin-top:6px;letter-spacing:1px}
+#det-dist{font-family:var(--font-mono);font-size:.65rem;color:var(--dim);margin-top:3px}
+
+/* alarm row */
+#alarm-row{display:flex;align-items:center;gap:9px;padding:9px 14px;
+  border-radius:7px;border:1px solid rgba(255,56,96,.18);
+  background:rgba(255,56,96,.05);font-size:.75rem;letter-spacing:1px;color:var(--dim);transition:all .3s}
+#alarm-row.active{border-color:rgba(255,56,96,.6);background:rgba(255,56,96,.15);
+  color:var(--neon3);animation:aflash .7s ease-in-out infinite}
+@keyframes aflash{0%,100%{box-shadow:0 0 12px rgba(255,56,96,.2)}50%{box-shadow:0 0 30px rgba(255,56,96,.5)}}
+
+/* stats */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sc{background:rgba(0,200,255,.06);border:1px solid var(--border);border-radius:7px;padding:11px;text-align:center}
+.sv{font-family:var(--font-h);font-size:1.6rem;font-weight:800;color:var(--neon);line-height:1}
+.sl{font-size:.58rem;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-top:3px}
+
+/* buttons */
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.btn{display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:10px 8px;border-radius:7px;font-family:var(--font-ui);
+  font-size:.8rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;
+  cursor:pointer;border:1px solid;transition:all .22s;user-select:none}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn:not(:disabled):hover{filter:brightness(1.25)}
+.b-start{background:rgba(0,255,157,.1);border-color:rgba(0,255,157,.4);color:var(--neon2)}
+.b-stop{background:rgba(255,56,96,.1);border-color:rgba(255,56,96,.35);color:var(--neon3)}
+.b-export{background:rgba(0,200,255,.08);border-color:rgba(0,200,255,.4);color:var(--neon)}
+.b-gallery{background:rgba(120,80,255,.1);border-color:rgba(120,80,255,.4);color:#a580ff}
+
+/* ── TABLE ── */
+.table-panel{grid-column:1;grid-row:2}
+.tbl-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+.search{background:rgba(0,200,255,.05);border:1px solid var(--border);border-radius:5px;
+  padding:6px 12px;color:var(--text);font-family:var(--font-mono);font-size:.7rem;
+  outline:none;width:180px;letter-spacing:1px;transition:border-color .2s}
+.search:focus{border-color:var(--neon)}
+.search::placeholder{color:var(--dim)}
+.twrap{overflow-x:auto;border:1px solid var(--border);border-radius:7px}
+table{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:.75rem}
+thead tr{background:rgba(0,200,255,.07);border-bottom:1px solid var(--border-hi)}
+th{padding:10px 14px;text-align:left;letter-spacing:3px;font-size:.58rem;text-transform:uppercase;color:var(--neon)}
+td{padding:9px 14px;border-bottom:1px solid rgba(0,200,255,.05)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(0,200,255,.04)}
+.bi{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.62rem;letter-spacing:1px;
+  background:rgba(0,255,157,.12);color:var(--neon2);border:1px solid rgba(0,255,157,.25)}
+.bo{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.62rem;letter-spacing:1px;
+  background:rgba(0,200,255,.1);color:var(--neon);border:1px solid rgba(0,200,255,.25)}
+.empty-msg td{text-align:center;padding:36px;color:var(--dim);letter-spacing:3px;font-size:.7rem}
+
+/* ── ALERT POPUP ── */
+.alert{position:fixed;top:70px;right:24px;width:300px;
+  background:rgba(18,3,7,.97);border:1px solid rgba(255,56,96,.65);
+  border-radius:11px;padding:18px;z-index:999;
+  transform:translateX(360px);transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 0 36px rgba(255,56,96,.4);backdrop-filter:blur(16px)}
+.alert.show{transform:translateX(0)}
+.alert-head{display:flex;align-items:center;gap:8px;
+  font-family:var(--font-h);font-size:.9rem;font-weight:800;
+  color:var(--neon3);letter-spacing:3px;text-transform:uppercase;margin-bottom:9px}
+.alert-ico{font-size:1.3rem;animation:shake .5s linear infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.alert-body{font-family:var(--font-mono);font-size:.7rem;color:#ff8099;letter-spacing:1px;line-height:1.6}
+.alert-time{margin-top:9px;font-size:.62rem;color:var(--dim);letter-spacing:1px}
+.alert-x{position:absolute;top:10px;right:13px;background:none;border:none;
+  color:var(--neon3);font-size:1rem;cursor:pointer;opacity:.7}
+.alert-x:hover{opacity:1}
+
+/* ── GALLERY MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(3,8,16,.93);z-index:200;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(10px)}
+.overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border-hi);border-radius:14px;
+  padding:26px;width:92%;max-width:860px;max-height:85vh;overflow-y:auto;position:relative}
+.modal-title{font-family:var(--font-h);font-size:.9rem;font-weight:800;
+  letter-spacing:4px;color:var(--neon);text-transform:uppercase;margin-bottom:18px}
+.modal-x{position:absolute;top:18px;right:18px;background:rgba(0,200,255,.08);
+  border:1px solid var(--border);color:var(--neon);width:32px;height:32px;
+  border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem}
+.modal-x:hover{background:rgba(0,200,255,.18)}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.gitem{border:1px solid var(--border);border-radius:7px;overflow:hidden;
+  aspect-ratio:1;background:#000;position:relative}
+.gitem:hover{border-color:var(--neon3)}
+.gitem img{width:100%;height:100%;object-fit:cover;display:block}
+.gitem-lbl{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.8);
+  padding:5px 7px;font-family:var(--font-mono);font-size:.58rem;
+  color:var(--neon3);letter-spacing:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gempty{grid-column:1/-1;text-align:center;padding:50px;
+  color:var(--dim);font-family:var(--font-mono);font-size:.75rem;letter-spacing:2px}
+
+/* ── DEBUG BAR ── */
+#debug-bar{position:fixed;bottom:0;left:0;right:0;background:rgba(0,0,0,.9);
+  border-top:1px solid rgba(0,200,255,.2);padding:6px 16px;
+  font-family:var(--font-mono);font-size:.65rem;color:#3a5a7a;
+  display:flex;gap:20px;z-index:999}
+#debug-bar span{color:var(--dim)}
+#debug-bar b{color:var(--neon2)}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,200,255,.3);border-radius:10px}
+
+@media(max-width:1050px){
+  .wrap{grid-template-columns:1fr}
+  .sidebar{grid-column:1;grid-row:auto}
+  .table-panel{grid-column:1;grid-row:auto}
+  .bgrid{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:600px){
+  .wrap{padding:12px 12px 60px}
+  .bgrid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-sq">⬡</div>
+    FACEGUARD AI
+  </div>
+  <div class="topright">
+    <span class="clock" id="clk">--:--:--</span>
+    <span id="cam-lbl">OFFLINE</span>
+    <div class="dot" id="dot"></div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main class="wrap">
+
+  <!-- VIDEO -->
+  <div class="panel video-panel">
+    <div class="ptitle">Live Camera Feed</div>
+    <div class="vwrap">
+      <!-- THIS IS THE MJPEG STREAM - src set by JS on start -->
+      <img id="video-feed" src="" alt=""/>
+      <div class="scan" id="scan"></div>
+      <div class="corner c-tl"></div>
+      <div class="corner c-tr"></div>
+      <div class="corner c-bl"></div>
+      <div class="corner c-br"></div>
+      <div class="cam-off" id="cam-off">
+        <div class="cam-off-icon">📷</div>
+        <div class="cam-off-text">PRESS START CAMERA</div>
+      </div>
+      <div id="vid-name">—</div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <!-- Detection -->
+    <div class="panel det-panel">
+      <div class="ptitle" style="justify-content:center">Detection Status</div>
+      <div class="det-lbl">Identified Subject</div>
+      <div id="det-name">STANDBY</div>
+      <div id="det-time">Waiting for camera…</div>
+      <div id="det-dist"></div>
+    </div>
+
+    <!-- Alarm -->
+    <div id="alarm-row">
+      <span style="font-size:14px">🔔</span>
+      <span id="alarm-txt">ALARM — STANDBY</span>
+    </div>
+
+    <!-- Stats -->
+    <div class="panel">
+      <div class="ptitle">Session Stats</div>
+      <div class="sgrid">
+        <div class="sc"><div class="sv" id="s-total">0</div><div class="sl">Total</div></div>
+        <div class="sc"><div class="sv" id="s-in">0</div><div class="sl">Checked In</div></div>
+        <div class="sc"><div class="sv" id="s-out">0</div><div class="sl">Checked Out</div></div>
+        <div class="sc"><div class="sv" id="s-unk" style="color:var(--neon3)">0</div><div class="sl">Unknowns</div></div>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="panel" style="padding:13px">
+      <div class="bgrid">
+        <button class="btn b-start" id="btn-start" onclick="startCamera()">▶ Start</button>
+        <button class="btn b-stop"  id="btn-stop"  onclick="stopCamera()" disabled>⬛ Stop</button>
+        <button class="btn b-export"  onclick="exportCSV()">⬇ Export</button>
+        <button class="btn b-gallery" onclick="openGallery()">🖼 Unknowns</button>
+      </div>
+    </div>
+    <!-- Register User -->
+<div class="panel">
+    <div class="ptitle">Register New User</div>
+
+    <input
+        id="reg-name"
+        type="text"
+        placeholder="Enter Name"
+        style="
+            width:100%;
+            padding:10px;
+            background:#111;
+            color:white;
+            border:1px solid #00c8ff;
+            border-radius:6px;
+            margin-bottom:10px;
+        "
+    >
+
+    <button
+        class="btn b-start"
+        style="width:100%;"
+        onclick="registerUser()">
+        📷 Register Face
+    </button>
+
+    <div
+        id="reg-status"
+        style="
+            margin-top:10px;
+            color:#00ff9d;
+            text-align:center;
+            font-size:14px;">
+    </div>
+</div>
+
+  </aside>
+
+  <!-- TABLE -->
+  <div class="panel table-panel">
+    <div class="tbl-top">
+      <div class="ptitle" style="margin-bottom:0">Attendance Log</div>
+      <input class="search" id="search" placeholder="Search name…" oninput="filterTable()"/>
+    </div>
+    <div class="twrap">
+      <table>
+        <!-- <thead><tr><th>#</th><th>Name</th><th>Date</th><th>Check-In</th><th>Check-Out</th><th>Status</th></tr></thead>
+        <tbody id="tbody"><tr class="empty-msg"><td colspan="6">NO RECORDS YET</td></tr></tbody> -->
+        <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Date</th>
+                  <th>Check-In</th>
+                  <th>Check-Out</th>
+                  <th>Status</th>
+                  <th>Attendance</th>
+                  <th>Remarks</th>
+                </tr>
+                </thead>
+
+                <tbody id="tbody">
+                <tr class="empty-msg">
+                  <td colspan="8">NO RECORDS YET</td>
+                </tr>
+          </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- ALERT POPUP -->
+<div class="alert" id="alert">
+  <button class="alert-x" onclick="hideAlert()">✕</button>
+  <div class="alert-head"><span class="alert-ico">⚠</span>INTRUDER ALERT</div>
+  <div class="alert-body">Unknown face detected!<br>Image captured &amp; saved to unknown_faces/</div>
+  <div class="alert-time" id="alert-time">--:--:--</div>
+</div>
+
+<!-- GALLERY MODAL -->
+<div class="overlay" id="gallery-overlay">
+  <div class="modal">
+    <div class="modal-title">⚠ Unknown Faces Gallery</div>
+    <button class="modal-x" onclick="closeGallery()">✕</button>
+    <div class="ggrid" id="ggrid"><div class="gempty">Loading…</div></div>
+  </div>
+</div>
+
+<!-- DEBUG BAR -->
+<div id="debug-bar">
+  <span>API: <b id="d-api">—</b></span>
+  <span>Camera: <b id="d-cam">off</b></span>
+  <span>Detected: <b id="d-det">—</b></span>
+  <span>Alarm: <b id="d-alarm">off</b></span>
+  <span>Records: <b id="d-rec">0</b></span>
+  <span>Poll: <b id="d-poll">—</b></span>
+</div>
+
+<!-- ALARM AUDIO -->
+<audio id="alarm-audio" loop>
+  <source src="/static/sounds/alarm.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let cameraOn     = false;
+let pollTimer    = null;
+let attData      = [];
+let alarmOn      = false;
+let alertTimer   = null;
+let unknownCount = 0;
+
+// ═══════════════════════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════════════════════
+function tick() {
+  const n = new Date();
+  const p = v => String(v).padStart(2,'0');
+  document.getElementById('clk').textContent =
+    p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());
+}
+setInterval(tick, 1000); tick();
+
+// ═══════════════════════════════════════════════════════════
+//  CAMERA CONTROLS
+// ═══════════════════════════════════════════════════════════
+async function startCamera() {
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('d-api').textContent = 'calling /start_camera…';
+
+  try {
+    const res  = await fetch('/start_camera');
+    const data = await res.json();
+
+    document.getElementById('d-api').textContent = data.status;
+
+    if (data.status === 'started' || data.status === 'already_running') {
+      cameraOn = true;
+
+      // ── wire MJPEG stream into the img tag ──────────────────
+      const feed = document.getElementById('video-feed');
+      feed.src   = '/video?' + Date.now();   // timestamp busts cache
+      feed.style.display = 'block';
+
+      feed.onerror = () => {
+        document.getElementById('d-api').textContent = 'video stream error!';
+      };
+      feed.onload = () => {
+        document.getElementById('d-api').textContent = 'stream OK';
+      };
+
+      document.getElementById('cam-off').classList.add('hidden');
+      document.getElementById('scan').classList.add('on');
+      document.getElementById('vid-name').style.display = 'block';
+      document.getElementById('btn-stop').disabled  = false;
+      document.getElementById('dot').classList.add('on');
+      document.getElementById('cam-lbl').textContent = 'ONLINE';
+      document.getElementById('d-cam').textContent   = 'on';
+
+      startPolling();
+    } else {
+      document.getElementById('btn-start').disabled = false;
+    }
+  } catch(e) {
+    document.getElementById('d-api').textContent = 'ERROR: ' + e.message;
+    document.getElementById('btn-start').disabled = false;
+    alert('Could not reach Flask server!\nMake sure python app.py is running.');
+  }
+}
+
+async function stopCamera() {
+  document.getElementById('btn-stop').disabled = true;
+  stopPolling();
+
+  try {
+    await fetch('/stop_camera');
+  } catch(e) {}
+
+  cameraOn = false;
+
+  const feed = document.getElementById('video-feed');
+  feed.src   = '';
+  feed.style.display = 'none';
+
+  document.getElementById('cam-off').classList.remove('hidden');
+  document.getElementById('scan').classList.remove('on');
+  document.getElementById('vid-name').style.display  = 'none';
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('dot').classList.remove('on');
+  document.getElementById('cam-lbl').textContent = 'OFFLINE';
+  document.getElementById('d-cam').textContent   = 'off';
+
+  setDetection('STANDBY', false, null);
+  setAlarm(false);
+  document.getElementById('d-api').textContent = 'stopped';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  POLLING  (every 1.5 s)
+// ═══════════════════════════════════════════════════════════
+function startPolling() {
+  fetchStatus();
+  fetchAttendance();
+  pollTimer = setInterval(() => {
+    fetchStatus();
+    fetchAttendance();
+    document.getElementById('d-poll').textContent = new Date().toLocaleTimeString();
+  }, 1500);
+}
+
+function stopPolling() {
+  clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+// ── /get_status ─────────────────────────────────────────────
+async function fetchStatus() {
+  try {
+    const res  = await fetch('/get_status');
+    const data = await res.json();
+
+    document.getElementById('d-det').textContent   = data.name || '—';
+    document.getElementById('d-alarm').textContent = data.alarm_active ? 'ON' : 'off';
+
+    setDetection(data.name, data.is_unknown, data.distance, data.last_detected);
+    setAlarm(data.alarm_active);
+
+  } catch(e) {
+    document.getElementById('d-api').textContent = 'poll error: ' + e.message;
+  }
+}
+
+// ── /get_attendance ──────────────────────────────────────────
+async function fetchAttendance() {
+  try {
+    const res  = await fetch('/get_attendance');
+    attData    = await res.json();
+
+    renderTable(attData);
+
+    const total   = attData.length;
+    const checkin = attData.filter(r => r.CheckIn  && r.CheckIn  !== '').length;
+    const checkout= attData.filter(r => r.CheckOut && r.CheckOut !== '').length;
+
+    document.getElementById('s-total').textContent = total;
+    document.getElementById('s-in').textContent    = checkin;
+    document.getElementById('s-out').textContent   = checkout;
+    document.getElementById('d-rec').textContent   = total;
+
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UI UPDATES
+// ═══════════════════════════════════════════════════════════
+function setDetection(name, isUnknown, dist, lastTime) {
+  const el  = document.getElementById('det-name');
+  const vid = document.getElementById('vid-name');
+  const te  = document.getElementById('det-time');
+  const de  = document.getElementById('det-dist');
+
+  el.textContent  = name  || 'STANDBY';
+  vid.textContent = name  || '—';
+
+  el.classList.toggle('unknown',  !!isUnknown);
+  vid.classList.toggle('unknown', !!isUnknown);
+
+  te.textContent = lastTime ? 'Last seen: ' + lastTime : 'No detection yet';
+  de.textContent = dist != null ? 'Distance: ' + dist : '';
+}
+
+function setAlarm(active) {
+  const row = document.getElementById('alarm-row');
+  const txt = document.getElementById('alarm-txt');
+  const aud = document.getElementById('alarm-audio');
+
+  if (active && !alarmOn) {
+    alarmOn = true;
+    row.classList.add('active');
+    txt.textContent = '⚡ ALARM — UNKNOWN DETECTED';
+    aud.play().catch(()=>{});
+    showAlert();
+    unknownCount++;
+    document.getElementById('s-unk').textContent = unknownCount;
+  } else if (!active && alarmOn) {
+    alarmOn = false;
+    row.classList.remove('active');
+    txt.textContent = 'ALARM — STANDBY';
+    aud.pause(); aud.currentTime = 0;
+    hideAlert();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  TABLE
+// ═══════════════════════════════════════════════════════════
+function renderTable(rows) {
+
+  const q = document.getElementById("search").value.toLowerCase().trim();
+
+  const tbody = document.getElementById("tbody");
+
+  const filtered = q
+      ? rows.filter(r => r.Name && r.Name.toLowerCase().includes(q))
+      : rows;
+
+  if(filtered.length === 0){
+      tbody.innerHTML =
+      `<tr class="empty-msg">
+          <td colspan="8">NO RECORDS FOUND</td>
+      </tr>`;
+      return;
+  }
+
+  tbody.innerHTML = [...filtered].reverse().map((r,i)=>{
+
+      const checkStatus =
+          r.CheckOut && r.CheckOut !== ""
+          ? '<span class="bo">Checked Out</span>'
+          : '<span class="bi">Checked In</span>';
+
+      return `
+      <tr>
+          <td>${filtered.length-i}</td>
+          <td>${r.Name}</td>
+          <td>${r.Date}</td>
+          <td>${r.CheckIn || "—"}</td>
+          <td>${r.CheckOut || "—"}</td>
+          <td>${checkStatus}</td>
+          <td>${r.Attendance || "—"}</td>
+          <td>${r.Remarks || "—"}</td>
+      </tr>
+      `;
+
+  }).join("");
+
+}
+function filterTable() { renderTable(attData); }
+
+// ═══════════════════════════════════════════════════════════
+//  ALERT POPUP
+// ═══════════════════════════════════════════════════════════
+function showAlert() {
+  const el = document.getElementById('alert');
+  document.getElementById('alert-time').textContent =
+    new Date().toLocaleTimeString();
+  el.classList.add('show');
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(hideAlert, 7000);
+}
+function hideAlert() {
+  document.getElementById('alert').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  GALLERY
+// ═══════════════════════════════════════════════════════════
+async function openGallery() {
+  document.getElementById('gallery-overlay').classList.add('open');
+  const grid = document.getElementById('ggrid');
+  grid.innerHTML = '<div class="gempty">Loading…</div>';
+
+  try {
+    const res   = await fetch('/get_unknown_faces');
+    const faces = await res.json();
+
+    document.getElementById('s-unk').textContent = faces.length;
+    unknownCount = faces.length;
+
+    if (!faces.length) {
+      grid.innerHTML = '<div class="gempty">NO UNKNOWN FACES CAPTURED YET</div>';
+      return;
+    }
+    grid.innerHTML = faces.map(f => `
+      <div class="gitem">
+        <img src="${f.url}" alt="${f.filename}" loading="lazy"/>
+        <div class="gitem-lbl">${f.filename}</div>
+      </div>`).join('');
+  } catch(e) {
+    grid.innerHTML = '<div class="gempty">FAILED TO LOAD</div>';
+  }
+}
+function closeGallery() {
+  document.getElementById('gallery-overlay').classList.remove('open');
+}
+document.getElementById('gallery-overlay')
+  .addEventListener('click', e => { if(e.target.id==='gallery-overlay') closeGallery(); });
+
+// ═══════════════════════════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════════════════════════
+function exportCSV() { window.location.href = '/export_csv'; }
+
+// ── verify Flask is reachable on page load ──────────────────
+window.addEventListener('load', async () => {
+  try {
+    const r = await fetch('/get_status');
+    const d = await r.json();
+    document.getElementById('d-api').textContent = 'Flask ✅ connected';
+  } catch(e) {
+    document.getElementById('d-api').textContent = '❌ Flask NOT reachable!';
+    document.getElementById('d-api').style.color  = 'var(--neon3)';
+  }
+});
+async function registerUser() {
+
+    const name = document.getElementById("reg-name").value.trim();
+
+    if(name==""){
+        alert("Enter a name");
+        return;
+    }
+
+    document.getElementById("reg-status").innerHTML="Starting registration...";
+
+    const response = await fetch("/register_user",{
+
+        method:"POST",
+
+        headers:{
+            "Content-Type":"application/json"
+        },
+
+        body:JSON.stringify({
+            name:name
+        })
+
+    });
+
+    const data = await response.json();
+
+    document.getElementById("reg-status").innerHTML=data.message;
+    document.getElementById("reg-name").value = "";
+}
+</script>
+</body>
+</html>
